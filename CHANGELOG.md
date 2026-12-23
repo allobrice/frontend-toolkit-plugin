@@ -4,6 +4,22 @@ Toutes les évolutions notables du plugin `frontend-toolkit`. Format inspiré de
 [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versionnage : mineure à chaque ajout ou
 suppression de composant, patch pour une correction.
 
+## [0.9.0] — 2026-12-23
+
+### Ajouté
+
+- Skill `auditing-security` : failles front et serveur Nuxt/Next, secrets, dépendances et CI. Un
+  finding exige une source contrôlée par l'attaquant, un chemin et un impact.
+- `scan-secrets.mjs` : scan d'un dossier, d'un diff ou de l'historique git, sans dépendance,
+  complété par `gitleaks` s'il est installé. Valeurs toujours masquées. Tests `node --test`.
+- `reviewing-code` : flag `-secu`. Seule exception au périmètre front, les secrets du backend et
+  des dossiers ignorés (`build/`…) sont signalés.
+
+### Modifié
+
+- `reviewing-code` masque les tokens au format reconnaissable dans toutes ses sorties, avec ou sans
+  `-secu`.
+
 ## [0.8.0] — 2026-11-28
 
 ### Ajouté

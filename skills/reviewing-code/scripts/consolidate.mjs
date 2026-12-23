@@ -25,11 +25,12 @@
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { redactDeep, redactor, scanContext } from '../../auditing-security/scripts/scan-secrets.mjs';
 
 const SEV = ['P0', 'P1', 'P2', 'P3'];
 const ICON = { P0: '🔴', P1: '🟠', P2: '🟡', P3: '🔵' };
 const NAME = { P0: 'Bloquant', P1: 'Important', P2: 'Recommandé', P3: 'Suggestion' };
-const LENS_LABEL = { 'code-review': '/code-review' };
+const LENS_LABEL = { 'code-review': '/code-review', secu: 'sécurité' };
 const LINE_GAP = 3;
 const TITLE_SIM = 0.3; // similarité de Jaccard des titres
 const TEXT_SIM = 0.17; // similarité de Jaccard titre + body (calibrée sur une revue réelle)
@@ -44,6 +45,33 @@ const [ctxPath, mode, mergePath] = process.argv.slice(2);
 if (!ctxPath || !['--propose', '--apply'].includes(mode) || (mode === '--apply' && !mergePath))
   fail('usage : consolidate.mjs <context.json> --propose | --apply <merge.json>');
 const ctx = JSON.parse(readFileSync(ctxPath, 'utf8'));
+
+// ---------- masquage des secrets ----------
+// Une lentille peut citer un secret malgré la consigne. On masque donc tout ce qui entre : les tokens
+// au format reconnaissable dans tous les cas et, avec -secu, chaque valeur que le scan retrouve.
+function buildRedactor() {
+  if (!ctx.secretsFile) return redactor();
+  // scan déjà en échec à la préparation (signalé en warning) : reste le masquage par format
+  if (JSON.parse(readFileSync(ctx.secretsFile, 'utf8')).error) return redactor();
+  try {
+    return redactor(scanContext(ctx).findings);
+  } catch (e) {
+    fail(`re-scan des secrets impossible, masquage non garanti : ${String(e.message).split('\n')[0]}`);
+  }
+}
+const redact = buildRedactor();
+function readRedacted(file) {
+  const raw = JSON.parse(readFileSync(file, 'utf8'));
+  const clean = redactDeep(raw, redact);
+  // une suggestion masquée n'est plus un remplacement exact : on la retire
+  (clean.findings ?? []).forEach((f, i) => {
+    if (f.suggestion !== raw.findings[i].suggestion) delete f.suggestion;
+  });
+  if (JSON.stringify(clean) !== JSON.stringify(raw)) writeFileSync(file, JSON.stringify(clean, null, 2));
+  return clean;
+}
+// Exception au périmètre front : un secret signalé par la lentille secu passe, où qu'il soit.
+const isSecret = (f) => f.lens === 'secu' && f.category === 'secret';
 
 // ---------- lecture et filtres de périmètre ----------
 // Les lentilles préfixent parfois le titre d'une référence de règle (« [F1] », « [R3] »).
@@ -68,7 +96,7 @@ function loadFindings() {
   for (const file of readdirSync(ctx.findingsDir).filter((f) => f.endsWith('.json')).sort()) {
     let data;
     try {
-      data = JSON.parse(readFileSync(join(ctx.findingsDir, file), 'utf8'));
+      data = readRedacted(join(ctx.findingsDir, file));
     } catch (e) {
       failedLenses.push({ lens: file.replace(/\.json$/, ''), error: `JSON invalide : ${e.message}` });
       continue;
@@ -78,8 +106,8 @@ function loadFindings() {
     (data.findings ?? []).forEach((f, i) => {
       const id = `${lens}#${i}`;
       const finding = { id, lens, ...stripRuleTags(f), line: f.line ?? null, start_line: f.start_line ?? null };
-      if (excluded.has(f.path)) filtered.push({ id, reason: 'fichier backend exclu' });
-      else if (inScope && !inScope.has(f.path)) filtered.push({ id, reason: 'hors du périmètre revu' });
+      if (excluded.has(f.path) && !isSecret(finding)) filtered.push({ id, reason: 'fichier backend exclu' });
+      else if (inScope && !inScope.has(f.path) && !isSecret(finding)) filtered.push({ id, reason: 'hors du périmètre revu' });
       else if (f.severity === 'P0' && f.confidence === 'low')
         filtered.push({ id, reason: 'P0 en confiance low (interdit par le schéma)' });
       else if (!SEV.includes(f.severity)) filtered.push({ id, reason: `sévérité invalide « ${f.severity} »` });
@@ -200,7 +228,7 @@ const sevRank = (s) => SEV.indexOf(s);
 const langOf = (p) => ({ vue: 'vue', ts: 'ts', tsx: 'tsx', js: 'js', mjs: 'js', scss: 'scss', css: 'css', php: 'php' })[p.split('.').pop()] ?? '';
 
 function apply() {
-  const merge = JSON.parse(readFileSync(mergePath, 'utf8'));
+  const merge = readRedacted(mergePath);
   const { all, lensReports, failedLenses, filtered } = loadFindings();
   const byId = new Map(all.map((f) => [f.id, f]));
   const seen = new Set();
@@ -253,6 +281,7 @@ function apply() {
       body: bodySrc.body,
       suggestion: line != null && sugg && sugg.path === path ? sugg.suggestion : null,
       notes,
+      secret: fs.some(isSecret),
       lenses: [...new Set(fs.map((f) => lensLabel(f.lens)))].sort(),
     };
   });
@@ -361,7 +390,7 @@ function apply() {
         for (const n of c.notes) parts.push('', `> ${n}`);
         if (c.suggestion) parts.push('', '```suggestion', c.suggestion, '```');
         parts.push(`_Lentilles : ${c.lenses.join(', ')}_`);
-        return { path: c.path, line: c.line, ...(c.start_line ? { start_line: c.start_line } : {}), body: parts.join('\n') };
+        return { path: c.path, line: c.line, ...(c.start_line ? { start_line: c.start_line } : {}), ...(c.secret ? { secret: true } : {}), body: parts.join('\n') };
       });
     writeFileSync(join(ctx.outDir, 'review.json'), JSON.stringify({ body: B.join('\n'), comments }, null, 2));
     log(`review → ${join(ctx.outDir, 'review.json')} (${comments.length} commentaire(s) inline)`);

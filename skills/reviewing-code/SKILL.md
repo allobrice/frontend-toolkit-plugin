@@ -1,7 +1,7 @@
 ---
 name: reviewing-code
-description: Revue de code complète d'une PR GitHub ou d'un dossier local, quel que soit le repo. Combine /code-review, superpowers:requesting-code-review, writing-clean-code et les skills de stack détectés (Vue, TS, Nuxt 4, SCSS), plus des audits en option (-seo, -perf, -archi, -a11y). Pour une PR, publie une review GitHub (synthèse et commentaires inline). Pour un dossier, produit un rapport markdown local.
-argument-hint: <url-pr-github | dossier> [-seo] [-perf] [-archi] [-a11y] [--no-post] [--level low|medium|high|xhigh]
+description: Revue de code complète d'une PR GitHub ou d'un dossier local, quel que soit le repo. Combine /code-review, superpowers:requesting-code-review, writing-clean-code et les skills de stack détectés (Vue, TS, Nuxt 4, SCSS), plus des audits en option (-seo, -perf, -archi, -a11y, -secu). Pour une PR, publie une review GitHub (synthèse et commentaires inline). Pour un dossier, produit un rapport markdown local.
+argument-hint: <url-pr-github | dossier> [-seo] [-perf] [-archi] [-a11y] [-secu] [--no-post] [--level low|medium|high|xhigh]
 disable-model-invocation: false
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git -C ~/.cache/reviewing-code/*), Read(~/.cache/reviewing-code/**), Read(${CLAUDE_SKILL_DIR}/**)
 ---
@@ -46,6 +46,11 @@ tests PHPUnit, `composer.*`, `phpunit.xml*` et `*.sql`. Les vues CI3 (`applicati
 qui portent du HTML/CSS/JS intégré par le front, restent dans la revue. En mode dossier, il écarte
 aussi les fichiers générés, binaires et lockfiles (`context.ignoredFiles`). Une cible qui ne
 contient que du backend s'arrête dès la préparation.
+
+**Exception avec `-secu`** : le script scanne aussi les secrets du backend et des dossiers ignorés
+(`build/`…), et écrit les candidats, valeurs masquées, dans `context.secretsFile`. Le backend n'est
+revu que pour ses secrets, pas pour ses failles. Pour une cible purement backend, on renvoie vers
+la skill `auditing-security`.
 
 ## 2. Lancer les lentilles en parallèle
 
@@ -92,6 +97,7 @@ Le script `S/scripts/consolidate.mjs` fait la partie mécanique. On ne garde que
    - les **isolés**.
 2. **Vérification** : chaque P0 et P1 se relit dans le code. En mode PR, on passe par
    `git -C {worktree} show {headSha}:<path>`. En mode dossier, on lit `Read {target.root}/<path>`.
+   Pour un finding `secret`, on vérifie l'emplacement sans jamais recopier la valeur.
    Un finding démenti par le code est écarté (`drop`). Si le contexte réel réduit ou aggrave
    l'impact, la sévérité change (`override` ou `severity` du groupe, avec une `note`). En mode PR,
    on écarte aussi tout finding sur une ligne que la PR ne touche pas et qu'elle ne rend pas
@@ -146,7 +152,9 @@ corriger un point, on retouche `merge.json`, avec un `title` ou une `note`, et o
    `review.json`.
 4. Sinon on demande confirmation par `AskUserQuestion`, puisqu'une review GitHub notifie l'auteur
    et les reviewers. Les options : « Publier », « Publier sans les P3 », « Ne pas publier ».
-   **Rien ne se publie sans cet accord.**
+   **Rien ne se publie sans cet accord.** S'il y a un finding `secret`, ou `security` en P0/P1, on
+   le dit dans la question : la review sera lisible par tous ceux qui ont accès au repo. On précise
+   aussi qu'un secret doit être révoqué, car il reste dans l'historique git.
 5. Après accord : `node ${CLAUDE_SKILL_DIR}/scripts/post-review.mjs {contextFile} {outDir}/review.json`. Le script
    imprime l'URL de la review, qu'on transmet. Si GitHub renvoie une 422, on lit l'erreur, on
    bascule les commentaires fautifs dans le corps et on republie une seule fois.
@@ -172,3 +180,6 @@ suivantes du même repo.
 - Chaque lentille ne reçoit que des chemins et des SHA, jamais l'historique de cette conversation.
 - Revue **front uniquement** : jamais de commentaire sur un contrôleur, un modèle, une library
   ou une config PHP, ni sur des tests PHPUnit ou du SQL, même quand `/code-review` en remonte.
+  Seule exception : un secret trouvé par `-secu`.
+- Une valeur de secret n'apparaît jamais en clair, ni dans le terminal ni dans une sortie.
+  `consolidate.mjs` masque ce qu'une lentille aurait laissé passer.

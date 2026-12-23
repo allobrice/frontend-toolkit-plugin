@@ -40,7 +40,7 @@ une seule ligne : `OK <n> findings → <chemin>`.
   - `P3` : suggestion mineure ou nit.
 - `title` : une phrase courte en français, sans préfixe de référence de règle (`[F1]`, `[R3]`…) :
   la règle citée va dans le `body`.
-- `category` : un slug court (`correctness`, `security`, `performance`, `a11y`, `seo`,
+- `category` : un slug court (`correctness`, `security`, `secret`, `performance`, `a11y`, `seo`,
   `architecture`, `typing`, `vue`, `scss`, `clean-code`, `tests`, `naming`, `conventions`).
 - `suggestion` : seulement si le remplacement exact des lignes `start_line..line` (ou `line`)
   corrige le problème. Sans indentation approximative, sans « … ».
@@ -49,5 +49,7 @@ une seule ligne : `OK <n> findings → <chemin>`.
   fautif. Pas de dette préexistante sans lien avec le diff.
 - Mode dossier : tout le code des fichiers revus est dans le périmètre, dette comprise. On
   priorise ce qui a un impact réel, et un défaut répété donne un seul finding.
+- `secret` est réservé à la lentille `secu` : ces findings passent le filtre front uniquement.
+- Aucun champ ne contient la valeur d'un secret, même partielle au-delà du préfixe public.
 - `body` est en **français**, avec ses accents, factuel et sans formule de politesse.
 - Zéro finding est un résultat valide : `"findings": []`.
