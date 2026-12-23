@@ -2,12 +2,12 @@
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "frontend-toolkit-marketplace",
   "owner": { "name": "Brice" },
-  "description": "Marketplace mono-plugin de frontend-toolkit : guides de développement Vue/Nuxt, React/Next.js, React Native (Expo), TypeScript, JavaScript et SCSS, agents développeurs, revue de code et audits (accessibilité, performance, SEO, architecture), Docker et CI/CD.",
+  "description": "Marketplace mono-plugin de frontend-toolkit : guides de développement Vue/Nuxt, React/Next.js, React Native (Expo), TypeScript, JavaScript et SCSS, agents développeurs, revue de code et audits (accessibilité, performance, SEO, architecture, sécurité), Docker et CI/CD.",
   "plugins": [
     {
       "name": "frontend-toolkit",
       "source": "./",
-      "description": "Generic frontend tooling: Vue/Nuxt/React/Next.js/React Native (Expo)/TS/JS/SCSS guides, clean code, UI/UX, code review, a11y/perf/SEO/architecture audits, Docker and CI/CD."
+      "description": "Generic frontend tooling: Vue/Nuxt/React/Next.js/React Native (Expo)/TS/JS/SCSS guides, clean code, UI/UX, code review, a11y/perf/SEO/architecture/security audits, Docker and CI/CD."
     }
   ]
 }

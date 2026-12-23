@@ -3,19 +3,21 @@
 // ou dossier local (liste des fichiers, revue en lecture seule de l'arbre de travail).
 // Détecte la stack et le périmètre front dans les deux cas.
 // Usage : node prepare.mjs <url-pr | owner/repo#n | chemin> [-seo] [-perf] [-archi] [-a11y]
-//                          [--no-post] [--level <low|medium|high|xhigh>] [--out <dir>]
+//                          [-secu] [--no-post] [--level <low|medium|high|xhigh>] [--out <dir>]
 // Sortie : chemin du context.json sur stdout (dernière ligne), logs sur stderr.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { scanContext } from '../../auditing-security/scripts/scan-secrets.mjs';
 
 const AUDIT_FLAGS = {
   seo: 'auditing-seo',
   perf: 'auditing-performance',
   archi: 'auditing-architecture',
   a11y: 'auditing-accessibility',
+  secu: 'auditing-security',
 };
 const LEVELS = ['low', 'medium', 'high', 'xhigh'];
 const CACHE = join(homedir(), '.cache', 'reviewing-code');
@@ -58,7 +60,7 @@ function parseArgs(argv) {
     }
   }
   if (!out.target)
-    fail('cible manquante. Usage : /reviewing-code <url-pr | dossier> [-seo] [-perf] [-archi] [-a11y]');
+    fail('cible manquante. Usage : /reviewing-code <url-pr | dossier> [-seo] [-perf] [-archi] [-a11y] [-secu]');
   const m =
     out.target.match(/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/) ||
     out.target.match(/^([\w.-]+)\/([\w.-]+)#(\d+)$/);
@@ -316,11 +318,29 @@ function preparePr(args) {
     post: args.post,
     warnings,
   };
+  scanSecrets(context);
   const ctxFile = join(outDir, 'context.json');
   writeFileSync(ctxFile, JSON.stringify(context, null, 2));
   for (const w of warnings) log(`⚠ ${w}`);
   log(`${nameStatus.length} fichier(s), ${diffLines} lignes de diff, lentilles : ${lenses.join(', ')}`);
   console.log(ctxFile);
+}
+
+// ---------- -secu : scan de secrets ----------
+// Seule exception au périmètre front : le scan couvre aussi le backend et les dossiers que isNoise
+// écarte (build/…). Les valeurs sont masquées dans le fichier écrit.
+function scanSecrets(context) {
+  if (!context.audits.some((a) => a.flag === 'secu')) return;
+  context.secretsFile = join(context.outDir, 'secrets.json');
+  let result;
+  try {
+    result = scanContext(context);
+  } catch (e) {
+    result = { error: 'le scan de secrets a échoué', findings: [] };
+    context.warnings.push(`scan de secrets en échec : ${String(e.message).split('\n')[0]}`);
+  }
+  writeFileSync(context.secretsFile, JSON.stringify(result, null, 2));
+  log(`scan de secrets : ${result.findings.length} candidat(s), gitleaks ${result.gitleaks ?? 'non utilisé'}`);
 }
 
 function lensesFor(stack, audits) {
@@ -425,6 +445,7 @@ function prepareDir(args) {
     post: false,
     warnings,
   };
+  scanSecrets(context);
   const ctxFile = join(outDir, 'context.json');
   writeFileSync(ctxFile, JSON.stringify(context, null, 2));
   for (const w of warnings) log(`⚠ ${w}`);

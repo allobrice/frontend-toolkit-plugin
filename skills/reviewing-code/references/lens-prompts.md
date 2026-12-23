@@ -144,6 +144,29 @@ SCSS (tokens et mixins du design system ignorés, valeurs en dur, sélecteurs tr
 Rien de ce qui relève de la qualité générale : d'autres lentilles s'en chargent.
 ```
 
+## secu
+
+`subagent_type: general-purpose`. Le socle, puis :
+
+```
+Lentille « secu ». Lis {skillsRoot}/auditing-security/SKILL.md, surtout « Ce qui fait un
+finding », et les références que la stack rend utiles. Tu appliques la méthode, pas le format de
+rapport : la sortie est celle du schéma commun, avec "lens": "secu".
+Le périmètre est celui du socle : en mode PR, seulement les failles que le diff introduit ou rend
+exploitables. Lis en revanche tout le code utile pour suivre une donnée de sa source à son usage.
+
+Secrets : le scan est déjà fait, ne le relance pas. Lis {secretsFile} et juge chaque candidat dans
+le code ({worktree}/<path>) selon {skillsRoot}/auditing-security/references/secrets.md. Un vrai
+secret est un finding `category: "secret"`. **Seule exception au périmètre front** : ces
+findings-là peuvent porter sur un fichier backend ou exclu. Aucune autre faille backend.
+Si {secretsFile} contient `error`, dis-le dans "summary".
+
+Ne recopie JAMAIS une valeur de secret, ni dans un champ, ni dans "suggestion" : cite la forme
+masquée du scan. Ne teste jamais un secret et n'appelle aucun service.
+Les autres failles ont `category: "security"`. Une piste non confirmée est au plus P2, en confiance
+medium, avec un titre qui commence par « À vérifier : ».
+```
+
 ## seo / perf / archi / a11y
 
 `subagent_type: general-purpose`. Le socle, puis :

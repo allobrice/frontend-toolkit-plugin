@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Publie la review consolidée sur la PR (une seule review GitHub : corps + commentaires inline).
 // Usage : node post-review.mjs <context.json> <review.json> [--dry-run]
-// review.json : { "body": "<markdown>", "comments": [ { "path", "line", "start_line"?, "body" } ] }
+// review.json : { "body": "<markdown>", "comments": [ { "path", "line", "start_line"?, "secret"?, "body" } ] }
 // Les commentaires dont la ligne n'est pas dans le diff sont basculés dans le corps : sinon
 // GitHub rejette TOUTE la review en 422.
 
@@ -32,8 +32,9 @@ const valid = [];
 const moved = [];
 let dropped = 0;
 for (const c of review.comments ?? []) {
-  // dernier filet : jamais de commentaire sur un fichier backend exclu du périmètre
-  if (excluded.has(c.path)) {
+  // dernier filet : jamais de commentaire sur un fichier backend exclu du périmètre, sauf un secret
+  // trouvé par -secu (il part dans le corps, ses lignes n'étant pas dans commentable.json)
+  if (excluded.has(c.path) && !c.secret) {
     dropped++;
     continue;
   }

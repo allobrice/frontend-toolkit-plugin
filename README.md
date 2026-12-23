@@ -2,7 +2,7 @@
 
 Plugin Claude Code : outillage **frontend générique** pour AlloVoisins. Guides de développement
 (Vue/Nuxt, React/Next.js, React Native/Expo, TypeScript, JavaScript, SCSS), clean code, UI/UX, revue de code multi-lentilles, audits
-(accessibilité, performance, SEO, architecture), conteneurisation Docker et CI/CD GitHub Actions.
+(accessibilité, performance, SEO, architecture, sécurité), conteneurisation Docker et CI/CD GitHub Actions.
 Framework-agnostique, réutilisable hors AlloVoisins.
 
 Namespace : `frontend-toolkit:*`.
@@ -37,10 +37,15 @@ Les agents de test Playwright (`playwright-test-{planner,generator,healer}`) et 
 - `writing-clean-code` — code smells, SOLID, patterns GoF (objet et fonctionnel), par symptôme.
 - `reviewing-code` — revue d'une PR GitHub ou d'un dossier local. Combine plusieurs lentilles et
   publie une review GitHub après confirmation. Usage :
-  `/reviewing-code <url-pr | dossier> [-seo] [-perf] [-archi] [-a11y] [--no-post] [--level …]`.
+  `/reviewing-code <url-pr | dossier> [-seo] [-perf] [-archi] [-a11y] [-secu] [--no-post] [--level …]`.
 
-**Skills — audits (4)** — rapport avec score par domaine et findings P0→P3
-`auditing-accessibility` · `auditing-performance` · `auditing-seo` · `auditing-architecture`
+**Skills — audits (5)** — findings P0→P3 ; score par domaine, sauf pour la sécurité
+`auditing-accessibility` · `auditing-performance` · `auditing-seo` · `auditing-architecture` ·
+`auditing-security`
+
+`auditing-security` cherche les failles exploitables et les secrets commités, dans un dossier, un
+diff ou l'historique git (`--history`). Les valeurs trouvées sont toujours masquées. Pour une PR,
+passer par `/reviewing-code <url> -secu`.
 
 **Skills — infra (2)**
 - `containerizing-with-docker` — Dockerfiles, Docker Compose, optimisation d'images.
@@ -66,6 +71,7 @@ les supprimer après l'installation : sinon chaque composant est chargé deux fo
 ## Prérequis selon les composants
 
 - `reviewing-code` : `node`, `git` et `gh` authentifié (mode PR).
+- `auditing-security` : `node` et `git` ; `gitleaks` (optionnel) élargit la détection de secrets.
 - `setting-up-cicd` : `gh` pour l'épinglage des actions par SHA (`scripts/pin-actions.sh`).
 - `containerizing-with-docker` : `python3` pour les scripts de génération, `docker` pour l'analyse d'image.
 - `vue-developer`, `react-developer`, `react-native-developer` : plugin Figma officiel pour lire
@@ -83,6 +89,14 @@ claude plugin eval . --case rn-accessibility --runs 1        # un cas
 ```
 
 Chaque run consomme du quota (≈ 7 $ pour la suite complète en 3 runs, mesuré le 2026-11-27).
+
+## Tests
+
+```bash
+node --test skills/auditing-security/scripts/scan-secrets.test.mjs
+```
+
+Couvre le scan de secrets, le masquage et le branchement `-secu` de `reviewing-code`.
 
 ## Maintenance
 
